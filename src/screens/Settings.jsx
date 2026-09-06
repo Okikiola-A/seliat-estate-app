@@ -2,7 +2,7 @@ import { useState, useEffect } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { supabase } from '../supabase'
 import { useTheme } from '../context/useTheme'
-import { formatNigerianPhone, formatPhoneKeepingCaret, validatePhone, validatePassword } from '../utils/helpers'
+import { formatNigerianPhone, formatPhoneKeepingCaret, validateEmail, validatePhone, validatePassword } from '../utils/helpers'
 import PeekPasswordInput from '../components/PeekPasswordInput'
 import PasswordVisibilityToggle from '../components/PasswordVisibilityToggle'
 import ConfirmModal from '../components/ConfirmModal'
@@ -39,11 +39,34 @@ export default function Settings({ profile, onPasswordChanged }) {
   const focusPasswordSection = searchParams.get('focus') === 'password'
   const isResident = profile.role === 'resident'
   const isAdmin = profile.role === 'admin'
+  // Only phone-registered accounts have a use for this section — email
+  // accounts already sign in with their email directly, so there's
+  // nothing separate to recover with.
+  const isPhoneAccount = profile.signup_method === 'phone'
 
   const [fullName, setFullName] = useState(profile.full_name || '')
   const [phone, setPhone] = useState(profile.phone || '')
   const [street, setStreet] = useState(profile.block_number || '')
   const [houseNumber, setHouseNumber] = useState(profile.house_number || '')
+
+  // Recovery email isn't stored in public.users at all — it lives purely
+  // in Supabase's own auth.users.email, so it has to be read from the
+  // current session rather than from the profile prop.
+  const [currentRecoveryEmail, setCurrentRecoveryEmail] = useState(null)
+  const [recoveryEmail, setRecoveryEmail] = useState('')
+  const [recoveryEmailSaving, setRecoveryEmailSaving] = useState(false)
+  const [recoveryEmailError, setRecoveryEmailError] = useState(null)
+  const [recoveryEmailSaved, setRecoveryEmailSaved] = useState(false)
+
+  useEffect(() => {
+    if (!isPhoneAccount) return
+    supabase.auth.getUser().then(({ data }) => {
+      const email = data.user?.email || null
+      setCurrentRecoveryEmail(email)
+      setRecoveryEmail(email || '')
+    })
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
 
   const [codeDefaultHours, setCodeDefaultHours] = useState(12)
   const [codeMaxHours, setCodeMaxHours] = useState(12)
@@ -156,6 +179,34 @@ export default function Settings({ profile, onPasswordChanged }) {
     setProfileSaving(false)
     setProfileSaved(true)
     setTimeout(() => setProfileSaved(false), 3000)
+  }
+
+  const saveRecoveryEmail = async () => {
+    setRecoveryEmailError(null)
+    const trimmed = recoveryEmail.trim()
+    if (!trimmed) { setRecoveryEmailError('Please enter an email address'); return }
+    if (!validateEmail(trimmed)) { setRecoveryEmailError('Please enter a valid email address'); return }
+    if (trimmed === currentRecoveryEmail) { setRecoveryEmailError('This is already your recovery email'); return }
+
+    setRecoveryEmailSaving(true)
+
+    // Same mechanism as attaching one during phone signup — Supabase sends
+    // a confirmation link to the new address, and it doesn't actually take
+    // effect (or become usable for password reset) until that link is
+    // clicked. auth.users.email doesn't update to the new value here, so
+    // currentRecoveryEmail intentionally isn't optimistically updated —
+    // it'll reflect the change on next load, once actually confirmed.
+    const { error } = await supabase.auth.updateUser({ email: trimmed })
+
+    if (error) {
+      setRecoveryEmailError(error.message)
+      setRecoveryEmailSaving(false)
+      return
+    }
+
+    setRecoveryEmailSaving(false)
+    setRecoveryEmailSaved(true)
+    setTimeout(() => setRecoveryEmailSaved(false), 5000)
   }
 
   const savePassword = async () => {
@@ -555,6 +606,45 @@ export default function Settings({ profile, onPasswordChanged }) {
             {profileSaving ? 'Saving...' : 'Save Changes'}
           </button>
         </CollapsibleSection>
+
+        {isPhoneAccount && (
+          <CollapsibleSection
+            title="Recovery Email"
+            subtitle={currentRecoveryEmail ? 'Used to reset your password if needed' : 'Not set — add one to protect your account'}
+          >
+            <p style={styles.dangerText}>
+              {currentRecoveryEmail
+                ? "You signed up with a phone number. This email lets you reset your password yourself if you ever forget it — otherwise you'll need to ask an estate admin."
+                : "You signed up with a phone number and haven't added a recovery email yet. Without one, forgetting your password means asking an estate admin to reset it for you — adding one lets you do it yourself instead."}
+            </p>
+
+            <div style={styles.fieldGroup}>
+              <label style={styles.label}>Email address</label>
+              <input
+                style={inputStyle}
+                type="email"
+                placeholder="your@email.com"
+                value={recoveryEmail}
+                onChange={e => { setRecoveryEmail(e.target.value); setRecoveryEmailSaved(false); setRecoveryEmailError(null) }}
+              />
+            </div>
+
+            {recoveryEmailError && <p style={styles.errorText}>{recoveryEmailError}</p>}
+            {recoveryEmailSaved && (
+              <p style={styles.successText}>
+                Confirmation link sent to {recoveryEmail.trim()}. Click it to finish adding this recovery email.
+              </p>
+            )}
+
+            <button
+              style={{ ...styles.saveBtn, opacity: recoveryEmailSaving ? 0.7 : 1 }}
+              onClick={saveRecoveryEmail}
+              disabled={recoveryEmailSaving}
+            >
+              {recoveryEmailSaving ? 'Sending...' : currentRecoveryEmail ? 'Update Recovery Email' : 'Add Recovery Email'}
+            </button>
+          </CollapsibleSection>
+        )}
 
         <CollapsibleSection title="Change Password" subtitle="Update your account password" defaultOpen={focusPasswordSection}>
           <div style={styles.fieldGroup}>
