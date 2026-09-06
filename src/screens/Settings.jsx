@@ -2,7 +2,7 @@ import { useState, useEffect } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { supabase } from '../supabase'
 import { useTheme } from '../context/useTheme'
-import { formatNigerianPhone, validatePhone, validatePassword } from '../utils/helpers'
+import { formatNigerianPhone, formatPhoneKeepingCaret, validatePhone, validatePassword } from '../utils/helpers'
 import PeekPasswordInput from '../components/PeekPasswordInput'
 import PasswordVisibilityToggle from '../components/PasswordVisibilityToggle'
 import ConfirmModal from '../components/ConfirmModal'
@@ -115,9 +115,11 @@ export default function Settings({ profile, onPasswordChanged }) {
   const [showDeletePassword, setShowDeletePassword] = useState(false)
   const [deleteError, setDeleteError] = useState(null)
 
-  const handlePhoneChange = (value) => {
-    setPhone(formatNigerianPhone(value))
+  const handlePhoneChange = (e) => {
+    const { formatted, newCaret } = formatPhoneKeepingCaret(e.target, formatNigerianPhone)
+    setPhone(formatted)
     setProfileSaved(false)
+    requestAnimationFrame(() => e.target.setSelectionRange(newCaret, newCaret))
   }
 
   const saveProfile = async () => {
@@ -509,7 +511,7 @@ export default function Settings({ profile, onPasswordChanged }) {
               type="tel"
               placeholder="e.g. 0801 234 5678"
               value={phone}
-              onChange={e => handlePhoneChange(e.target.value)}
+              onChange={handlePhoneChange}
               onKeyDown={handleProfileKeyDown}
             />
           </div>
