@@ -497,7 +497,7 @@ export default function Register() {
                   ref={identifierRef}
                   style={inputStyle('identifier')}
                   type="text"
-                  placeholder="you@example.com or 0801 234 5678"
+                  placeholder="Email or phone number"
                   value={form.identifier}
                   onChange={handleIdentifierChange}
                   onFocus={() => setFocusedField('identifier')}
@@ -576,7 +576,7 @@ export default function Register() {
                     ref={recoveryEmailRef}
                     style={inputStyle('recovery_email')}
                     type="email"
-                    placeholder="Used only if you forget your password"
+                    placeholder="your@email.com"
                     value={form.recovery_email}
                     onChange={e => update('recovery_email', e.target.value)}
                     onFocus={() => setFocusedField('recovery_email')}
