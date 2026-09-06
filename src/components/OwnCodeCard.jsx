@@ -382,7 +382,13 @@ export default function OwnCodeCard({ profile }) {
             <button
               type="button"
               style={styles.shareBtn}
-              onClick={() => shareAccessCode(activeCode.code, activeCode.expires_at)}
+              onClick={() => shareAccessCode(
+                activeCode.code,
+                activeCode.expires_at,
+                profile.block_number && profile.house_number
+                  ? `${profile.block_number}, House ${profile.house_number}`
+                  : null
+              )}
             >
               <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                 <circle cx="18" cy="5" r="3"/>

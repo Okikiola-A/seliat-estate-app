@@ -80,9 +80,6 @@ export default function Register() {
       if (!validateEmail(form.identifier)) return 'Please enter a valid email address'
     } else {
       if (!validatePhone(form.identifier)) return 'Please enter a valid 11-digit phone number'
-      if (form.recovery_email.trim() && !validateEmail(form.recovery_email)) {
-        return 'Please enter a valid recovery email address, or leave it blank'
-      }
     }
 
     if (!form.password) return 'Please enter a password'
@@ -95,10 +92,15 @@ export default function Register() {
   const validateStep2 = () => {
     // If a phone number was already given as the identifier in step 1,
     // there's no need to ask for it again here — only an email-registered
-    // account still needs its contact phone collected.
+    // account still needs its contact phone collected. Phone-registered
+    // accounts get the optional recovery email field here instead, since
+    // it belongs with the rest of the "contact info" questions rather
+    // than sitting in step 1 next to the credentials.
     if (isEmailIdentifier) {
       if (!form.phone.trim()) return 'Please enter your phone number'
       if (!validatePhone(form.phone)) return 'Please enter a valid 11-digit phone number'
+    } else if (form.recovery_email.trim() && !validateEmail(form.recovery_email)) {
+      return 'Please enter a valid recovery email address, or leave it blank'
     }
     if (!form.block_number.trim()) return 'Please enter your block'
     if (!form.house_number.trim()) return 'Please enter your house number'
@@ -500,28 +502,9 @@ export default function Register() {
                   onChange={handleIdentifierChange}
                   onFocus={() => setFocusedField('identifier')}
                   onBlur={() => setFocusedField(null)}
-                  onKeyDown={e => handleKeyDown(e, !isEmailIdentifier ? recoveryEmailRef : passwordRef)}
+                  onKeyDown={e => handleKeyDown(e, passwordRef)}
                 />
               </div>
-
-              {!isEmailIdentifier && (
-                <div style={styles.fieldGroup}>
-                  <label style={styles.label}>
-                    Recovery email <span style={styles.optionalLabel}>(optional)</span>
-                  </label>
-                  <input
-                    ref={recoveryEmailRef}
-                    style={inputStyle('recovery_email')}
-                    type="email"
-                    placeholder="Used only if you forget your password"
-                    value={form.recovery_email}
-                    onChange={e => update('recovery_email', e.target.value)}
-                    onFocus={() => setFocusedField('recovery_email')}
-                    onBlur={() => setFocusedField(null)}
-                    onKeyDown={e => handleKeyDown(e, passwordRef)}
-                  />
-                </div>
-              )}
 
               <div style={styles.fieldGroup}>
                 <label style={styles.label}>Password</label>
@@ -569,7 +552,7 @@ export default function Register() {
 
           {step === 2 && (
             <>
-              {isEmailIdentifier && (
+              {isEmailIdentifier ? (
                 <div style={styles.fieldGroup}>
                   <label style={styles.label}>Phone number</label>
                   <input
@@ -580,6 +563,23 @@ export default function Register() {
                     value={form.phone}
                     onChange={handlePhoneChange}
                     onFocus={() => setFocusedField('phone')}
+                    onBlur={() => setFocusedField(null)}
+                    onKeyDown={e => handleKeyDown(e, blockRef)}
+                  />
+                </div>
+              ) : (
+                <div style={styles.fieldGroup}>
+                  <label style={styles.label}>
+                    Recovery email <span style={styles.optionalLabel}>(optional)</span>
+                  </label>
+                  <input
+                    ref={recoveryEmailRef}
+                    style={inputStyle('recovery_email')}
+                    type="email"
+                    placeholder="Used only if you forget your password"
+                    value={form.recovery_email}
+                    onChange={e => update('recovery_email', e.target.value)}
+                    onFocus={() => setFocusedField('recovery_email')}
                     onBlur={() => setFocusedField(null)}
                     onKeyDown={e => handleKeyDown(e, blockRef)}
                   />

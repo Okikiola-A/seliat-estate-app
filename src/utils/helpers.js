@@ -143,9 +143,10 @@ export const getCodeStatus = (code) => {
   return { label: 'Active', color: '#166534', bg: '#F0FDF4', border: '#BBF7D0' }
 }
 
-export const getAccessCodeShareMessage = (code, expiresAt) => {
+export const getAccessCodeShareMessage = (code, expiresAt, address) => {
   const expiry = new Date(expiresAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
-  return `Hello, here is your access code for Seliat Estate:\n\nCode: *${code}*\n\nShow this code to the gate guard on arrival.\nValid until: ${expiry}\n\nDo not share this code with anyone else.`
+  const addressLine = address ? `Deliver to: ${address}\n` : ''
+  return `Hello, here is your access code for Seliat Estate:\n\nCode: *${code}*\n\n${addressLine}Show this code to the gate guard on arrival.\nValid until: ${expiry}\n\nDo not share this code with anyone else.`
 }
 
 // Opens the device's native share sheet so the user can pick WhatsApp, SMS,
@@ -154,13 +155,18 @@ export const getAccessCodeShareMessage = (code, expiresAt) => {
 // devices without navigator.share support (most desktop browsers, some
 // older Android WebViews).
 //
+// `address` is optional and omitted from the message entirely when not
+// given — OwnCodeCard is shared by residents (who have a block/house
+// number) and admins managing their own code (who typically don't), so
+// this can't assume it's always present.
+//
 // Also attaches an actual QR image of the code to the shared message
 // itself wherever the platform supports sharing files — the point is for
 // the courier (who receives this message) to be able to show the QR at
 // the gate for the guard to scan, not for the resident/admin generating
 // the code to see it on their own screen at all.
-export const shareAccessCode = async (code, expiresAt) => {
-  const message = getAccessCodeShareMessage(code, expiresAt)
+export const shareAccessCode = async (code, expiresAt, address) => {
+  const message = getAccessCodeShareMessage(code, expiresAt, address)
 
   let qrFile = null
   try {
