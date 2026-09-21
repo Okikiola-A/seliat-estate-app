@@ -2,9 +2,9 @@ import { useEffect, useRef } from 'react'
 import { supabase } from '../supabase'
 
 const DURATIONS_MS = {
-  resident: 30 * 60 * 1000,
-  admin: 30 * 60 * 1000,
-  guard: 2 * 60 * 60 * 1000,
+  resident: 7 * 24 * 60 * 60 * 1000,
+  admin: 7 * 24 * 60 * 60 * 1000,
+  guard: 12 * 60 * 60 * 1000,
 }
 
 const STORAGE_KEY = 'seliat-session-expiry'

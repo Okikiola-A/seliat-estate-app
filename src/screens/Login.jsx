@@ -17,7 +17,6 @@ export default function Login() {
   const [identifier, setIdentifier] = useState(() => localStorage.getItem(REMEMBER_KEY) || '')
   const [password, setPassword] = useState('')
   const [showPassword, setShowPassword] = useState(false)
-  const [rememberMe, setRememberMe] = useState(() => !!localStorage.getItem(REMEMBER_KEY))
   const [error, setError] = useState(null)
   const [loading, setLoading] = useState(false)
   const [shakeFields, setShakeFields] = useState(false)
@@ -50,24 +49,48 @@ export default function Login() {
     )
 
     if (error) {
+      // Supabase returns this specific, stable error (rather than a
+      // generic failure) when the account exists and the password is
+      // correct, but the email just hasn't been confirmed yet. Without
+      // this check, someone who signs up and immediately tries to log in
+      // before clicking the confirmation link sees "incorrect email or
+      // password" — which is wrong and sends them down the wrong path
+      // (retyping their password, resetting it, etc.) instead of just
+      // telling them to check their inbox.
+      if (error.code === 'email_not_confirmed' || error.message === 'Email not confirmed') {
+        setError('Please confirm your email address first — check your inbox for the confirmation link we sent you.')
+        setLoading(false)
+        return
+      }
+
       setPassword('')
       setError('The email/phone or password you entered is incorrect.')
       setLoading(false)
       setShakeFields(true)
       setTimeout(() => setShakeFields(false), 600)
     } else {
-      if (rememberMe) {
-        localStorage.setItem(REMEMBER_KEY, identifier)
-      } else {
-        localStorage.removeItem(REMEMBER_KEY)
-      }
+      // Just remembering the identifier so it's pre-filled next time —
+      // low-stakes convenience, not a security control, so no reason to
+      // make it an opt-in checkbox. Actually remembering the *password*
+      // is deliberately left to the browser's own password manager
+      // (autoComplete + a real <form> below is what lets that work), not
+      // reimplemented here.
+      localStorage.setItem(REMEMBER_KEY, identifier)
     }
   }
 
-  const handleKeyDown = (e, field) => {
+  const handleFormSubmit = (e) => {
+    e.preventDefault()
+    handleLogin()
+  }
+
+  const handleIdentifierKeyDown = (e) => {
     if (e.key === 'Enter') {
-      if (field === 'identifier') passwordRef.current?.focus()
-      else if (field === 'password') handleLogin()
+      // Prevent this from submitting the form early (a lone Enter inside
+      // any text field of a <form> triggers its submit button by
+      // default) — this field just advances focus to password instead.
+      e.preventDefault()
+      passwordRef.current?.focus()
     }
   }
 
@@ -153,25 +176,9 @@ export default function Login() {
       boxSizing: 'border-box',
       transition: 'border-color 0.15s',
     },
-    rememberRow: {
+    forgotRow: {
       display: 'flex',
-      justifyContent: 'space-between',
-      alignItems: 'center',
-    },
-    rememberLabel: {
-      display: 'flex',
-      alignItems: 'center',
-      gap: '0.4rem',
-      fontSize: '0.85rem',
-      color: theme.textSecondary,
-      fontWeight: '500',
-      cursor: 'pointer',
-    },
-    checkbox: {
-      accentColor: theme.primary,
-      width: '15px',
-      height: '15px',
-      cursor: 'pointer',
+      justifyContent: 'flex-end',
     },
     forgotBtn: {
       background: 'none',
@@ -274,7 +281,12 @@ export default function Login() {
           <p style={styles.subtitle}>Please enter your details</p>
         </div>
 
-        <div style={styles.form}>
+        {/* A real <form> (rather than a div + onClick button) is what lets
+            browsers reliably offer to save/autofill credentials here —
+            without it, password managers have historically been
+            inconsistent about even filling in the password field, let
+            alone offering to save a new one. */}
+        <form style={styles.form} onSubmit={handleFormSubmit}>
           <div style={{
             ...styles.fieldWrap,
             animation: shakeFields ? 'shake 0.6s ease' : 'none',
@@ -298,12 +310,13 @@ export default function Login() {
             <input
               style={{ ...inputStyle('identifier'), paddingLeft: '2.75rem' }}
               type="text"
+              name="username"
               placeholder="Email or phone number"
               value={identifier}
               onChange={(e) => handleIdentifierChange(e.target.value)}
               onFocus={() => setFocusedField('identifier')}
               onBlur={() => setFocusedField(null)}
-              onKeyDown={(e) => handleKeyDown(e, 'identifier')}
+              onKeyDown={handleIdentifierKeyDown}
               autoComplete="username"
             />
           </div>
@@ -325,12 +338,12 @@ export default function Login() {
               ref={passwordRef}
               style={{ ...inputStyle('password'), paddingLeft: '2.75rem', paddingRight: '3rem' }}
               placeholder="Password"
+              name="current-password"
               value={password}
               showPassword={showPassword}
               onChange={(e) => { setPassword(e.target.value); setError(null) }}
               onFocus={() => setFocusedField('password')}
               onBlur={() => setFocusedField(null)}
-              onKeyDown={(e) => handleKeyDown(e, 'password')}
               autoComplete="current-password"
             />
 
@@ -342,16 +355,7 @@ export default function Login() {
 
           <FormError message={error} />
 
-          <div style={styles.rememberRow}>
-            <label style={styles.rememberLabel}>
-              <input
-                type="checkbox"
-                checked={rememberMe}
-                onChange={e => setRememberMe(e.target.checked)}
-                style={styles.checkbox}
-              />
-              Remember me
-            </label>
+          <div style={styles.forgotRow}>
             <button
               style={styles.forgotBtn}
               onClick={() => navigate('/forgot-password')}
@@ -363,9 +367,8 @@ export default function Login() {
 
           <button
             style={{ ...styles.loginBtn, opacity: loading ? 0.8 : 1 }}
-            onClick={handleLogin}
             disabled={loading}
-            type="button"
+            type="submit"
           >
             {loading ? (
               <span style={styles.spinnerWrap}>
@@ -374,7 +377,7 @@ export default function Login() {
               </span>
             ) : 'Sign In'}
           </button>
-        </div>
+        </form>
 
         <p style={styles.registerRow}>
           Don't have an account?{' '}
