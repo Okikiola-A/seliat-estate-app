@@ -4,7 +4,7 @@ import { supabase } from '../supabase'
 const DURATIONS_MS = {
   resident: 7 * 24 * 60 * 60 * 1000,
   admin: 7 * 24 * 60 * 60 * 1000,
-  guard: 12 * 60 * 60 * 1000,
+  guard: 2 * 24 * 60 * 60 * 1000,
 }
 
 const STORAGE_KEY = 'seliat-session-expiry'
